@@ -83,7 +83,7 @@
             <div class="mercury-oferta-acciones-pie">
               <span class="mercury-oferta-precio-grande">{{ formatearMoneda(oferta.precio) }}</span>
               <ion-button
-                v-if="sesion_store.rol_activo !== 'OPERARIO' && sesion_store.rol_activo !== 'CHOFER'"
+                v-if="sesion_store.rol_activo === 'ADMIN' || sesion_store.rol_activo === 'CLIENTE'"
                 size="small"
                 color="primary"
                 class="mercury-btn-sumar"
