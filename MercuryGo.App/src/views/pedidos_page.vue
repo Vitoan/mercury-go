@@ -9,7 +9,12 @@
     <!-- Aviso de modo sin conexión (Semana 8) -->
     <div v-if="offline_store.sin_conexion" class="ion-padding-horizontal ion-padding-top">
       <ion-note color="warning" class="mercury-offline-banner">
-        📡 <strong>Sin conexión:</strong> estás viendo los datos guardados en tu teléfono. Podés cambiar el estado de un pedido (por ejemplo, registrar entrega en destino); se enviará solo cuando vuelva la red.
+        <template v-if="sesion_store.rol_activo === 'CLIENTE'">
+          📡 <strong>Sin conexión:</strong> estás viendo la última copia guardada de tus pedidos en modo solo lectura. Cuando vuelva la red se actualizarán automáticamente.
+        </template>
+        <template v-else>
+          📡 <strong>Sin conexión:</strong> estás viendo los datos guardados en tu teléfono. Podés cambiar el estado de un pedido (por ejemplo, registrar entrega en destino); se enviará solo cuando vuelva la red.
+        </template>
       </ion-note>
     </div>
 
@@ -368,7 +373,7 @@ const router = useRouter();
 const procesarDeepLinkPedido = () => {
   const idQuery = Number(route.query?.pedido_id);
   if (idQuery > 0) {
-    const existente = pedidos_store.items.find((p) => Number(p.id) === idQuery);
+    const existente = (pedidos_store.pedidos || []).find((p) => Number(p.id) === idQuery);
     workflow.pedidoSeleccionado.value = existente || { id: idQuery, numero: `PED-${String(idQuery).padStart(6, '0')}` };
     workflow.mostrarModalDetalle.value = true;
     router.replace({ path: '/app/pedidos', query: {} });
