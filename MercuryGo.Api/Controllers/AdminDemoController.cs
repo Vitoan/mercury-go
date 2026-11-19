@@ -221,7 +221,29 @@ public sealed class AdminDemoController(
         if (tx is not null)
             await tx.CommitAsync(ct);
 
-        // 7. Limpiar caché en memoria del backend (ej. caché de roles/usuarios en JWT)
+        // 7. Reiniciar secuencias AUTO_INCREMENT en MySQL para que el próximo pedido sea PED-000006
+        if (usaTransaccion)
+        {
+            string[] sqlAutoIncrement =
+            [
+                "ALTER TABLE pedidos AUTO_INCREMENT = 6;",
+                "ALTER TABLE detalles_pedido AUTO_INCREMENT = 11;",
+                "ALTER TABLE productos AUTO_INCREMENT = 7;",
+                "ALTER TABLE clientes AUTO_INCREMENT = 4;",
+                "ALTER TABLE usuarios AUTO_INCREMENT = 6;",
+                "ALTER TABLE notificaciones AUTO_INCREMENT = 1;",
+                "ALTER TABLE cobros_pedido AUTO_INCREMENT = 1;",
+                "ALTER TABLE intentos_entrega AUTO_INCREMENT = 1;",
+                "ALTER TABLE pagos_cuenta_corriente AUTO_INCREMENT = 1;"
+            ];
+
+            foreach (var sql in sqlAutoIncrement)
+            {
+                await db.Database.ExecuteSqlRawAsync(sql, ct);
+            }
+        }
+
+        // 8. Limpiar caché en memoria del backend (ej. caché de roles/usuarios en JWT)
         if (cache is MemoryCache memoryCache)
             memoryCache.Compact(1.0);
 
