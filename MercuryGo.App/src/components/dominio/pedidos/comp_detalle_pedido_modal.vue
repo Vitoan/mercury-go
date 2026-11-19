@@ -202,8 +202,9 @@
               <ion-button
                 v-if="esAdmin && !modoEdicion && !offline_store.sin_conexion && detalle.observaciones_editables"
                 size="small"
-                fill="clear"
+                fill="outline"
                 color="secondary"
+                class="mercury-btn-activar-edicion"
                 @click="activarEdicion"
               >
                 <ion-icon slot="start" :icon="createOutline" />
@@ -213,38 +214,44 @@
           </ion-card-header>
           <ion-card-content>
             <ion-list>
-              <ion-item v-for="item in itemsEdicion" :key="item.producto_id" class="mercury-item-linea">
-                <ion-icon slot="start" :icon="cubeOutline" color="primary" />
-                <ion-label>
-                  <h3>{{ item.producto_nombre }}</h3>
-                  <div v-if="modoEdicion && detalle.items_editables" class="mercury-edicion-precio-fila">
-                    <span class="mercury-label-precio">Precio $</span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      v-model.number="item.precio_unitario"
-                      class="mercury-input-precio"
-                    />
+              <ion-item
+                v-for="item in itemsEdicion"
+                :key="item.producto_id"
+                class="mercury-item-linea"
+                :class="{ 'mercury-item-editando': modoEdicion && detalle.items_editables }"
+              >
+                <ion-icon v-if="!modoEdicion || !detalle.items_editables" slot="start" :icon="cubeOutline" color="primary" />
+                <ion-label class="ion-text-wrap">
+                  <h3 class="mercury-item-nombre">{{ item.producto_nombre }}</h3>
+                  <div v-if="modoEdicion && detalle.items_editables" class="mercury-edicion-controles-bloque">
+                    <div class="mercury-edicion-precio-fila">
+                      <span class="mercury-label-precio">Precio $</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        v-model.number="item.precio_unitario"
+                        class="mercury-input-precio"
+                      />
+                    </div>
+                    <div class="mercury-stepper">
+                      <ion-button size="small" fill="outline" color="medium" @click="decrementar(item)">
+                        <ion-icon slot="icon-only" :icon="removeCircleOutline" />
+                      </ion-button>
+                      <span class="mercury-cant-num">{{ item.cantidad }}</span>
+                      <ion-button size="small" fill="outline" color="primary" @click="incrementar(item)">
+                        <ion-icon slot="icon-only" :icon="addCircleOutline" />
+                      </ion-button>
+                      <ion-button size="small" fill="clear" color="danger" class="mercury-btn-quitar-item" @click="eliminarItem(item)">
+                        <ion-icon slot="icon-only" :icon="trashOutline" />
+                      </ion-button>
+                    </div>
                   </div>
                   <p v-else>{{ formatearMoneda(item.precio_unitario) }} c/u</p>
-                  <p>Subtotal: <strong>{{ formatearMoneda((item.precio_unitario || 0) * item.cantidad, true) }}</strong></p>
+                  <p class="mercury-item-subtotal">Subtotal: <strong>{{ formatearMoneda((item.precio_unitario || 0) * item.cantidad, true) }}</strong></p>
                 </ion-label>
 
-                <!-- Si está en modo edición, mostrar stepper -->
-                <div v-if="modoEdicion && detalle.items_editables" slot="end" class="mercury-stepper">
-                  <ion-button size="small" fill="clear" color="medium" @click="decrementar(item)">
-                    <ion-icon :icon="removeCircleOutline" />
-                  </ion-button>
-                  <span class="mercury-cant-num">{{ item.cantidad }}</span>
-                  <ion-button size="small" fill="clear" color="medium" @click="incrementar(item)">
-                    <ion-icon :icon="addCircleOutline" />
-                  </ion-button>
-                  <ion-button size="small" fill="clear" color="danger" @click="eliminarItem(item)">
-                    <ion-icon :icon="trashOutline" />
-                  </ion-button>
-                </div>
-                <div v-else slot="end" class="mercury-cant-badge">
+                <div v-if="!modoEdicion || !detalle.items_editables" slot="end" class="mercury-cant-badge">
                   <ion-badge color="light">{{ item.cantidad }} u.</ion-badge>
                 </div>
               </ion-item>
@@ -269,8 +276,9 @@
                   </ion-select-option>
                 </ion-select>
                 <ion-button
-                  size="small"
+                  expand="block"
                   color="primary"
+                  class="mercury-btn-agregar-prod"
                   :disabled="!productoParaAgregarId"
                   @click="agregarProductoAEdicion"
                 >
@@ -290,11 +298,11 @@
               </ion-item>
 
               <div class="mercury-botones-edicion-acciones">
-                <ion-button size="small" color="success" :disabled="guardandoEdicion" @click="guardarCambiosEdicion">
+                <ion-button color="success" class="mercury-btn-guardar-edicion" :disabled="guardandoEdicion" @click="guardarCambiosEdicion">
                   <ion-spinner v-if="guardandoEdicion" name="dots" />
                   <span v-else>Guardar Cambios</span>
                 </ion-button>
-                <ion-button size="small" fill="clear" color="medium" @click="cancelarEdicion">
+                <ion-button fill="outline" color="medium" class="mercury-btn-cancelar-edicion" @click="cancelarEdicion">
                   Cancelar
                 </ion-button>
               </div>
@@ -1026,38 +1034,98 @@ const cerrar = () => {
   margin-top: 14px;
 }
 
+.mercury-btn-activar-edicion {
+  min-height: 38px;
+}
+
 .mercury-item-linea {
   --padding-start: 0;
   --padding-end: 0;
 }
 
+.mercury-item-editando {
+  --background: var(--mercury-bg-item);
+  --padding-start: 12px;
+  --padding-end: 12px;
+  --inner-padding-end: 0;
+  --padding-top: 8px;
+  --padding-bottom: 8px;
+  border: 1px solid var(--mercury-border-subtle);
+  border-radius: var(--mercury-radius-md, 12px);
+  margin-bottom: 10px;
+}
+
+.mercury-item-nombre {
+  font-weight: 700;
+  color: var(--mercury-text-title);
+  margin-bottom: 4px;
+}
+
+.mercury-item-subtotal {
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mercury-edicion-controles-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 4px;
+}
+
 .mercury-stepper {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
 }
 
 .mercury-stepper ion-button {
   min-width: 40px;
   min-height: 40px;
+  margin: 0;
+}
+
+.mercury-btn-quitar-item {
+  margin-left: auto !important;
 }
 
 .mercury-cant-num {
-  font-weight: 700;
-  min-width: 24px;
+  font-weight: 800;
+  font-size: 1rem;
+  min-width: 28px;
   text-align: center;
+  color: var(--mercury-text-title);
   font-variant-numeric: tabular-nums;
 }
 
 .mercury-edicion-obs {
-  margin-top: 12px;
+  margin-top: 14px;
+}
+
+.mercury-edicion-obs ion-item {
+  --background: var(--mercury-bg-item);
+  border-radius: var(--mercury-radius-sm, 10px);
+  --padding-start: 12px;
+  --padding-end: 12px;
 }
 
 .mercury-botones-edicion-acciones {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 10px;
+  margin-top: 14px;
+}
+
+.mercury-btn-guardar-edicion {
+  flex: 1.4 1 150px;
+  min-height: 46px;
+  margin: 0;
+}
+
+.mercury-btn-cancelar-edicion {
+  flex: 1 1 110px;
+  min-height: 46px;
+  margin: 0;
 }
 
 .mercury-total-fila {
@@ -1137,13 +1205,19 @@ const cerrar = () => {
 
 .mercury-agregar-item-fila {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
 }
 
 .mercury-select-prod-edicion {
-  flex: 1;
-  font-size: 0.88rem;
+  width: 100%;
+  font-size: 0.9rem;
+  --padding-start: 8px;
+}
+
+.mercury-btn-agregar-prod {
+  min-height: var(--mercury-touch-min, 44px);
+  margin: 0;
 }
 </style>
