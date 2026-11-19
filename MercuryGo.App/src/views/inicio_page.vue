@@ -47,7 +47,8 @@
         <ion-card v-for="oferta in ofertas" :key="oferta.id" class="mercury-card-oferta-vertical">
           <div class="mercury-oferta-img-bloque">
             <img
-              v-if="oferta.imagen_url && !imgFallback.tieneError(oferta.id)"
+              v-if="oferta.imagen_url && !imgFallback.tieneError(oferta.id, oferta.imagen_url)"
+              :key="imgFallback.obtenerSrc(oferta.id, oferta.imagen_url)"
               :src="imgFallback.obtenerSrc(oferta.id, oferta.imagen_url)"
               :alt="oferta.nombre"
               class="mercury-oferta-foto"

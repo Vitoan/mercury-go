@@ -604,10 +604,19 @@ const abrirComprobanteAdjunto = async () => {
   if (comprobanteInfo.value?.url && props.pedidoId) {
     vibrar_toque();
     try {
-      toast.mostrarInfo('Descargando comprobante protegido...');
+      toast.mostrarInfo('Descargando comprobante protegido…');
       const blob = await pedidos_service.descargar_archivo_comprobante(props.pedidoId);
-      const urlBlob = URL.createObjectURL(blob);
-      window.open(urlBlob, '_blank');
+      const match = String(comprobanteInfo.value.url || '').match(/\.([a-z0-9]+)(?:\?|$)/i);
+      const ext = match ? match[1].toLowerCase() : (blob?.type?.includes('pdf') ? 'pdf' : 'jpg');
+      const resultado = await compartir_archivo({
+        nombre_archivo: `comprobante-${detalle.value?.numero || props.pedidoId}.${ext}`,
+        blob,
+        titulo: `Comprobante ${detalle.value?.numero || props.pedidoId}`,
+        texto: 'Comprobante de pago adjunto de MercuryGO.'
+      });
+      if (!resultado.ok && resultado.mensaje) {
+        toast.mostrarAdvertencia(resultado.mensaje);
+      }
     } catch (err) {
       toast.mostrarError(err.mensaje || 'Error al descargar el comprobante adjunto.');
     }

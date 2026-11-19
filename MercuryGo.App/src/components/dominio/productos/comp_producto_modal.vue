@@ -338,7 +338,10 @@ const procesarArchivoFoto = async (archivo) => {
       const res = await productos_service.subir_imagen(props.producto.id, archivo);
       imagenUrlActual.value = res.imagen_url;
       props.producto.imagen_url = res.imagen_url;
-      await productos_store.cargar_listado(true);
+      await Promise.all([
+        productos_store.cargar_listado(true),
+        productos_store.cargar_resumen()
+      ]);
       await vibrar_exito();
     } catch (err) {
       limpiarPreviewLocal();

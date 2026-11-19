@@ -57,12 +57,12 @@
 
             <div
               v-for="comp in item.comprobantes_pendientes"
-              :key="comp.pedido_id"
+              :key="comp.tipo === 'cuenta_corriente' ? `cc-${comp.pago_cuenta_id}` : `ped-${comp.pedido_id}`"
               class="mercury-item-comprobante-fila"
             >
               <div class="mercury-comp-info">
-                <strong>Orden {{ comp.pedido_numero }}</strong>
-                <span>Monto: {{ formatearMoneda(comp.total) }}</span>
+                <strong>{{ comp.tipo === 'cuenta_corriente' ? `Pago Cta. Cte. #${comp.pago_cuenta_id}` : `Orden ${comp.pedido_numero}` }}</strong>
+                <span>Monto: {{ formatearMoneda(comp.tipo === 'cuenta_corriente' ? comp.monto : comp.total) }}</span>
               </div>
               <div class="mercury-comp-botones">
                 <ion-button
@@ -70,7 +70,7 @@
                   size="small"
                   fill="outline"
                   color="tertiary"
-                  @click="verArchivoComprobante(comp.comprobante_url)"
+                  @click="verArchivoComprobante(comp)"
                 >
                   Ver Foto / PDF
                 </ion-button>
@@ -85,7 +85,7 @@
                   size="small"
                   color="danger"
                   fill="outline"
-                  @click="rechazarComprobanteDirecto(comp.pedido_id)"
+                  @click="rechazarComprobanteDirecto(comp)"
                 >
                   ✖ Rechazar
                 </ion-button>
@@ -130,7 +130,7 @@ import {
 } from 'ionicons/icons';
 
 import { pedidos_service } from '@/services/pedidos_service';
-import { resolver_url_imagen } from '@/utils/imagenes';
+import { compartir_archivo } from '@/services/compartir_service';
 import { vibrar_toque, vibrar_exito, vibrar_error } from '@/services/vibracion_service';
 import { useToast } from '@/composables/useToast';
 
@@ -163,19 +163,56 @@ const cargarFinanzas = async () => {
   }
 };
 
-const verArchivoComprobante = (urlRelativa) => {
+const obtenerExtensionArchivo = (urlRelativa, tipoBlob) => {
+  const match = String(urlRelativa || '').match(/\.([a-z0-9]+)(?:\?|$)/i);
+  if (match) return match[1].toLowerCase();
+  if (tipoBlob?.includes('pdf')) return 'pdf';
+  if (tipoBlob?.includes('png')) return 'png';
+  if (tipoBlob?.includes('webp')) return 'webp';
+  return 'jpg';
+};
+
+const verArchivoComprobante = async (comp) => {
   vibrar_toque();
-  const urlCompleta = resolver_url_imagen(urlRelativa);
-  if (urlCompleta) window.open(urlCompleta, '_blank');
+  const esPagoCC = comp?.tipo === 'cuenta_corriente';
+  const id = esPagoCC ? comp?.pago_cuenta_id : comp?.pedido_id;
+  if (!id) {
+    toast.mostrarError('No se pudo identificar el comprobante seleccionado.');
+    return;
+  }
+
+  try {
+    toast.mostrarInfo('Descargando comprobante protegido…');
+    const blob = esPagoCC
+      ? await pedidos_service.descargar_archivo_pago_cuenta(id)
+      : await pedidos_service.descargar_archivo_comprobante(id);
+
+    const ext = obtenerExtensionArchivo(comp?.comprobante_url, blob?.type);
+    const nombreBase = esPagoCC ? `comprobante-cc-${id}` : `comprobante-${comp?.pedido_numero || id}`;
+    const resultado = await compartir_archivo({
+      nombre_archivo: `${nombreBase}.${ext}`,
+      blob,
+      titulo: esPagoCC ? `Comprobante Pago #${id}` : `Comprobante ${comp?.pedido_numero || id}`,
+      texto: 'Comprobante de pago adjunto de MercuryGO.'
+    });
+
+    if (!resultado.ok && resultado.mensaje) {
+      toast.mostrarAdvertencia(resultado.mensaje);
+    }
+  } catch (err) {
+    await vibrar_error();
+    toast.mostrarError(err.mensaje || err.message || 'No se pudo descargar el comprobante.');
+  }
 };
 
 const aprobarComprobanteDirecto = async (comp) => {
-  const pedidoId = comp?.pedido_id || comp;
-  const montoSugerido = comp?.total || 0;
+  const esPagoCC = comp?.tipo === 'cuenta_corriente';
+  const id = esPagoCC ? comp?.pago_cuenta_id : (comp?.pedido_id || comp);
+  const montoSugerido = esPagoCC ? (comp?.monto || 0) : (comp?.total || 0);
 
   const alert = await alertController.create({
     header: 'Auditoría Bancaria',
-    subHeader: `Orden ${comp?.pedido_numero || pedidoId}`,
+    subHeader: esPagoCC ? `Pago Cta. Cte. #${id}` : `Orden ${comp?.pedido_numero || id}`,
     message: 'Ingresá el monto exacto acreditado en la cuenta de la empresa:',
     inputs: [
       {
@@ -208,7 +245,11 @@ const aprobarComprobanteDirecto = async (comp) => {
 
           try {
             vibrar_toque();
-            await pedidos_service.aprobar_comprobante(pedidoId, monto);
+            if (esPagoCC) {
+              await pedidos_service.aprobar_pago_cuenta_corriente(id, monto);
+            } else {
+              await pedidos_service.aprobar_comprobante(id, monto);
+            }
             await vibrar_exito();
             toast.mostrarExito('¡Comprobante aprobado exitosamente!');
             await cargarFinanzas();
@@ -226,9 +267,13 @@ const aprobarComprobanteDirecto = async (comp) => {
   await alert.present();
 };
 
-const rechazarComprobanteDirecto = async (pedidoId) => {
+const rechazarComprobanteDirecto = async (comp) => {
+  const esPagoCC = comp?.tipo === 'cuenta_corriente';
+  const id = esPagoCC ? comp?.pago_cuenta_id : (comp?.pedido_id || comp);
+
   const alert = await alertController.create({
     header: 'Rechazar Comprobante',
+    subHeader: esPagoCC ? `Pago Cta. Cte. #${id}` : `Orden ${comp?.pedido_numero || id}`,
     message: 'Ingresá el motivo del rechazo del comprobante de pago:',
     inputs: [
       {
@@ -255,7 +300,11 @@ const rechazarComprobanteDirecto = async (pedidoId) => {
 
           try {
             vibrar_toque();
-            await pedidos_service.rechazar_comprobante(pedidoId, motivo);
+            if (esPagoCC) {
+              await pedidos_service.rechazar_pago_cuenta_corriente(id, motivo);
+            } else {
+              await pedidos_service.rechazar_comprobante(id, motivo);
+            }
             await vibrar_exito();
             toast.mostrarExito('Comprobante rechazado correctamente.');
             await cargarFinanzas();

@@ -122,7 +122,7 @@
           <!-- Bloque Superior: Imagen y Badges -->
           <div class="mercury-producto-img-bloque">
             <img
-              v-if="p.imagen_url && !imgFallback.tieneError(p.id)"
+              v-if="p.imagen_url && !imgFallback.tieneError(p.id, p.imagen_url)"
               :key="imgFallback.obtenerSrc(p.id, p.imagen_url)"
               :src="imgFallback.obtenerSrc(p.id, p.imagen_url)"
               :alt="p.nombre"
