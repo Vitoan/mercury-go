@@ -15,11 +15,11 @@
         <div class="mercury-foto-bloque">
           <div class="mercury-foto-preview">
             <img
-              v-if="imagenUrlActual"
-              :src="resolver_url_imagen(imagenUrlActual)"
+              v-if="srcFotoPreview"
+              :src="srcFotoPreview"
               alt="Foto Producto"
               class="mercury-foto-img"
-              @error="imagenUrlActual = null"
+              @error="alFallarImagen"
             />
             <div v-else class="mercury-foto-sin-img">
               <ion-icon :icon="cubeOutline" />
@@ -38,7 +38,7 @@
             @click="fotoProducto.abrirSelector()"
           >
             <ion-icon slot="start" :icon="cameraOutline" />
-            {{ imagenUrlActual ? 'Cambiar Foto' : 'Cargar Foto' }}
+            {{ srcFotoPreview ? 'Cambiar Foto' : 'Cargar Foto' }}
           </ion-button>
         </div>
 
@@ -185,7 +185,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onBeforeUnmount } from 'vue';
 import {
   IonModal,
   IonHeader,
@@ -224,7 +224,39 @@ const guardando = ref(false);
 const subiendoFoto = ref(false);
 const errorMensaje = ref('');
 const imagenUrlActual = ref(null);
+const previewLocalUrl = ref(null);
+const fallbackAssetUrl = ref(null);
 const archivoFotoPendiente = ref(null);
+
+const limpiarPreviewLocal = () => {
+  if (previewLocalUrl.value) {
+    try { URL.revokeObjectURL(previewLocalUrl.value); } catch {}
+    previewLocalUrl.value = null;
+  }
+};
+
+const srcFotoPreview = computed(() => {
+  if (previewLocalUrl.value) return previewLocalUrl.value;
+  if (fallbackAssetUrl.value) return fallbackAssetUrl.value;
+  if (imagenUrlActual.value) return resolver_url_imagen(imagenUrlActual.value);
+  return null;
+});
+
+const alFallarImagen = () => {
+  if (previewLocalUrl.value) {
+    limpiarPreviewLocal();
+    return;
+  }
+  if (imagenUrlActual.value && imagenUrlActual.value.startsWith('/seed/productos/') && !fallbackAssetUrl.value) {
+    const nombre = imagenUrlActual.value.split('/').pop();
+    fallbackAssetUrl.value = `/assets/productos/${nombre}`;
+    return;
+  }
+  fallbackAssetUrl.value = null;
+  imagenUrlActual.value = null;
+};
+
+onBeforeUnmount(limpiarPreviewLocal);
 
 const fotoProducto = useFotoProducto({
   onFotoCapturada: async (archivo) => {
@@ -284,6 +316,8 @@ watch(
       };
       imagenUrlActual.value = null;
     }
+    limpiarPreviewLocal();
+    fallbackAssetUrl.value = null;
     archivoFotoPendiente.value = null;
     errorMensaje.value = '';
   },
@@ -292,15 +326,22 @@ watch(
 
 
 const procesarArchivoFoto = async (archivo) => {
+  limpiarPreviewLocal();
+  fallbackAssetUrl.value = null;
+  previewLocalUrl.value = URL.createObjectURL(archivo);
+  errorMensaje.value = '';
+
   if (props.producto?.id) {
-    // Si el producto ya existe en la base de datos, subir de inmediato
+    // Mostrar preview local al instante y subir al servidor en paralelo
     subiendoFoto.value = true;
     try {
       const res = await productos_service.subir_imagen(props.producto.id, archivo);
       imagenUrlActual.value = res.imagen_url;
       props.producto.imagen_url = res.imagen_url;
+      await productos_store.cargar_listado(true);
       await vibrar_exito();
     } catch (err) {
+      limpiarPreviewLocal();
       await vibrar_error();
       errorMensaje.value = err.message || 'Error al subir la foto del producto.';
     } finally {
@@ -309,7 +350,6 @@ const procesarArchivoFoto = async (archivo) => {
   } else {
     // Si es un producto nuevo que aún no se creó, guardar el archivo temporalmente
     archivoFotoPendiente.value = archivo;
-    imagenUrlActual.value = URL.createObjectURL(archivo);
     vibrar_toque();
   }
 };

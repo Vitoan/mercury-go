@@ -26,15 +26,6 @@ public sealed class PedidosController(
         EstadoPedido.EnPreparacion
     ];
 
-    // Estados operativos e históricos visibles para el chofer en su ruta.
-    private static readonly EstadoPedido[] EstadosVisiblesChofer =
-    [
-        EstadoPedido.Despachado,
-        EstadoPedido.EnPuerta,
-        EstadoPedido.Entregado,
-        EstadoPedido.NoEntregado
-    ];
-
     // Listado paginado con filtros de texto, estados múltiples ("Pendiente,EnPreparacion") y cliente.
     [HttpGet]
     public async Task<IActionResult> Listar(
@@ -68,7 +59,12 @@ public sealed class PedidosController(
             // Cada chofer ve solo su propia ruta, y nunca órdenes que aún no salieron del depósito
             // (aunque un admin le haya asignado el chofer antes de despachar).
             var choferId = User.UsuarioId();
-            consulta = consulta.Where(p => p.ChoferId == choferId && EstadosVisiblesChofer.Contains(p.Estado));
+            consulta = consulta.Where(p =>
+                p.ChoferId == choferId &&
+                (p.Estado == EstadoPedido.Despachado ||
+                 p.Estado == EstadoPedido.EnPuerta ||
+                 p.Estado == EstadoPedido.Entregado ||
+                 p.Estado == EstadoPedido.NoEntregado));
 
             if (string.IsNullOrWhiteSpace(estados))
             {
@@ -132,7 +128,12 @@ public sealed class PedidosController(
         else if (User.IsInRole(RolCodigos.Chofer))
         {
             var choferId = User.UsuarioId();
-            consulta = consulta.Where(p => p.ChoferId == choferId && EstadosVisiblesChofer.Contains(p.Estado));
+            consulta = consulta.Where(p =>
+                p.ChoferId == choferId &&
+                (p.Estado == EstadoPedido.Despachado ||
+                 p.Estado == EstadoPedido.EnPuerta ||
+                 p.Estado == EstadoPedido.Entregado ||
+                 p.Estado == EstadoPedido.NoEntregado));
         }
 
         var conteosPorEstado = await consulta
